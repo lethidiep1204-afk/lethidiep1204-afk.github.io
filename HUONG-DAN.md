@@ -571,15 +571,15 @@ Bảng từ được lấy tự động từ phần "Học kiến thức" của 
 ## Bản 1.67 — 20/12/2026
 - Video: ưu tiên giọng đọc tự nhiên của Microsoft Edge — Thầy Vẹt đọc giọng HoaiMy, Thầy Khủng Long đọc giọng NamMinh. Trên Chrome (Windows) trang video có nút "🌐 Mở video này bằng Microsoft Edge". Với giọng máy thường, giảm chỉnh cao/trầm để đỡ méo tiếng.
 
-## Bản 1.68 (20/12/2026)
-- Bảng vẽ hình có thêm: 📐 Đo góc, 📏 Hiện độ dài, ∟ Góc vuông, 〃 Cạnh bằng nhau, ⟂ Kẻ vuông góc, ∥ Kẻ song song; bảng vẽ cho Đề ôn Toán 6, 7 và bài luyện hình học.
+## Bản 1.68 – 1.71 (20/12/2026)
+- Bảng vẽ hình (đo góc, độ dài, kí hiệu, vuông góc, song song, trung điểm, phân giác); máy chấm hình vẽ; bài luyện vẽ hình; video Cô Vẹt (giọng nữ) & Thầy Khủng Long (giọng nam).
 
-## Bản 1.69 (20/12/2026)
-- 🏅 Máy chấm hình vẽ theo tiêu chí (Đề Toán 7: 0,25 đ "Vẽ hình đúng"; Đề 6, 13 và Toán 6: nhận xét). Thêm 📍 Trung điểm, ↗ Phân giác.
-
-## Bản 1.70 (20/12/2026)
-- ✏️ Bài luyện vẽ hình có máy chấm: 6 chương hình học, mỗi chương 3 bài + câu tương tự.
-
-## Bản 1.71 (20/12/2026)
-- 🎬 Video: Cô Vẹt (giọng nữ, xưng "cô") và Thầy Khủng Long (giọng nam, xưng "thầy"); gọi học sinh là "các con".
-- Máy chọn giọng theo giới tính nhân vật; máy chưa có đủ giọng nam và nữ tiếng Việt thì hiện nút mở video bằng Microsoft Edge.
+## Bản 1.72 (24/12/2026)
+- Sửa sao và ngày học:
+  - Nộp đề ôn cuối kì có tự luận là được +30⭐ và tính ngày học ngay (trước đây phải tự chấm xong mới được).
+  - Đề ôn chương: mỗi câu đúng +1⭐ (trước đây dưới 8 điểm không có sao).
+  - Đọc bài học, xem video, làm bài của bé, làm đề từ 1 phút trở lên cũng tính là một ngày học.
+  - Học trên nhiều máy: gộp đủ các lần làm của từng câu, nên sao ở các máy và ở Góc Má khớp nhau.
+- Thêm 10 đề ôn cuối kì I: Toán 7 Đề 14–18 và Toán 6 Đề 9–13 (MathX — "Học toán cơ bản", chép đúng đề, có ghi nguồn).
+- Bé Nhiên: 3 đề ôn cuối học kì 1 Toán 1 và 3 đề Tiếng Việt 1 (10 câu mỗi đề).
+- Đề ôn cuối kì tách sang tệp de-on.js (hoc-lieu.js gần chạm giới hạn 3,8 MB mỗi lần tải lên GitHub). Bản gốc dễ đọc: ma-nguon/de-on-goc.js.

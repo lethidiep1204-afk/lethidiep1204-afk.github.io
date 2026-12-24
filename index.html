@@ -551,7 +551,8 @@ body[data-con=annhien]{--blue:light-dark(#d9578a,#ff9fc2);--on-blue:light-dark(#
 setTimeout(function () { var a = document.getElementById('app'); if (a && /Đang mở sổ tay/.test(a.textContent)) a.innerHTML = '<div class="wrap loading"><p style="font-size:60px;margin:0" aria-hidden="true">🐢</p><h1>Sổ tay mở hơi lâu…</h1><p>Có thể mạng đang chập chờn. Con kiểm tra wifi rồi bấm <b>Thử lại</b> nha.</p><p><button class="btn pri" type="button" onclick="location.reload()">🔄 Thử lại</button></p><p class="small muted">Nếu vẫn chưa được, con nhờ Má xem giúp nhé. 💕</p></div>'; }, 8000);
 </script>
 <div id="toast" class="toast" hidden role="status"></div>
-<script src="hoc-lieu.js?v=98f4de6c"></script>
+<script src="hoc-lieu.js?v=4b1475df"></script>
+<script src="de-on.js?v=3ca22f29"></script>
 <script src="video.js?v=f287dba2"></script>
 <script>
 {
@@ -593,7 +594,7 @@ function chuCaCau(q, n, N) {
 }
 const normVN = s => norm(s).normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/đ/g, 'd');
 const strip = html => { const d = document.createElement('div'); d.innerHTML = html || ''; $$('.frac', d).forEach(f => { const p = f.children; f.replaceWith('(' + (p[0]?.textContent || '') + '/' + (p[1]?.textContent || '') + ')'); }); return d.textContent.replace(/\s+/g, ' ').trim(); };
-const BAN_WEB = 'lophoc-v91'; // tăng cùng số phiên bản trong sw.js mỗi lần đăng bản mới
+const BAN_WEB = 'lophoc-v92'; // tăng cùng số phiên bản trong sw.js mỗi lần đăng bản mới
 let banMoi = false;
 async function xemBanMoi() { // web tự kiểm tra bản mới (mỗi 10 phút và khi con mở lại ứng dụng)
   if (banMoi || !navigator.onLine || location.protocol === 'file:') return;
@@ -688,9 +689,7 @@ const ngayVN = t => new Date(t).toLocaleDateString('vi-VN', { weekday: 'short', 
 const hasMember = () => !!(ROOT.current && MEMBERS.includes(ROOT.current)) && (CLOUD.tt !== 'san-sang' || (CLOUD.vaiTro === 'con' && CLOUD.ten === ROOT.current) || (CLOUD.vaiTro === 'me' && CLOUD.maXem === ROOT.current));
 function memberAtt(n) {
   const loc = (ROOT.members[n] && ROOT.members[n].att) || {}, imp = (ROOT.nhap[n] && ROOT.nhap[n].att) || {};
-  const out = Object.assign({}, imp);
-  for (const [id, r] of Object.entries(loc)) { const o = out[id]; const lt = r.tries?.length ? r.tries[r.tries.length - 1].t || 0 : 0, ot = o?.tries?.length ? o.tries[o.tries.length - 1].t || 0 : 0; if (!o || lt >= ot) out[id] = r; }
-  return out;
+  return gopAtt(imp, loc);
 }
 // Sao hiển thị: máy đang đăng nhập đúng tài khoản con (hoặc Má đang mở sổ của con) thì dùng sổ trên máy (đã gộp với mạng);
 // còn lại gộp thêm kết quả trên mạng Má đã nhận về, để số sao không bị thiếu khi mở trên máy khác (sửa 06/12/2026).
@@ -715,7 +714,20 @@ const CLOUD = { tt: 'dang-tai', user: null, vaiTro: null, ten: null, fb: null, l
 const lastT = r => r && r.tries && r.tries.length ? (r.tries[r.tries.length - 1].t || 0) : 0;
 function gopAtt(a, b) {
   const out = Object.assign({}, a || {});
-  for (const [id, r] of Object.entries(b || {})) { const o = out[id]; if (!o || lastT(r) > lastT(o) || (lastT(r) === lastT(o) && (r.tries?.length || 0) > (o.tries?.length || 0)) || (!o.done && r.done && lastT(r) >= lastT(o))) out[id] = r; }
+  for (const [id, r] of Object.entries(b || {})) { const o = out[id]; out[id] = o ? gopMot(o, r) : r; }
+  return out;
+}
+// 24/12/2026: cùng một câu làm trên hai máy — gộp TẤT CẢ các lần làm (trước đây giữ một bản nên sao/ngày học giữa các máy và Góc Má lệch nhau)
+function gopMot(o, r) {
+  if (o === r) return o;
+  const moi = lastT(r) > lastT(o) || (lastT(r) === lastT(o) && (r.tries?.length || 0) > (o.tries?.length || 0)) ? r : o, cu = moi === r ? o : r;
+  const tries = [], thay = new Set();
+  [...(o.tries || []), ...(r.tries || [])].sort((x, y) => (x.t || 0) - (y.t || 0)).forEach(tr => { const k = (tr.t || 0) + '|' + (tr.ok ? 1 : 0); if (!thay.has(k)) { thay.add(k); tries.push(tr); } });
+  const out = Object.assign({}, cu, moi, { tries });
+  const f1 = o.first, f2 = r.first; if (f1 || f2) out.first = !f1 ? f2 : !f2 ? f1 : (f2.t || Infinity) < (f1.t || Infinity) ? f2 : f1;
+  if (o.solved || r.solved) out.solved = true; if (o.done || r.done) out.done = true;
+  if (o.goiY || r.goiY) out.goiY = Math.max(o.goiY || 0, r.goiY || 0);
+  if (o.de || r.de) out.de = (moi.de && !moi.de.tam) || !cu.de ? moi.de || cu.de : cu.de; // đề: ưu tiên bản đã chấm xong
   return out;
 }
 function gopSo(loc, may) { // gộp sổ tiến độ trên máy với bản trên mạng
@@ -999,6 +1011,11 @@ function route() {
   $('[data-nav=home]').setAttribute('aria-current', 'page'); viewHome();
 }
 addEventListener('hashchange', () => { route(); scrollTo(0, 0); });
+// 24/12/2026: ở trang học (bài học, video, trang của bé, đề, lồng tiếng) từ 1 phút trở lên → tính là một ngày học (ghi vào kết quả nên Má và máy khác cũng thấy)
+let hocHen = null;
+function ghiNgayHoc() { if (!hasMember() || CLOUD.maXem) return false; const k = 'hoc|' + dauNgay(); if (S.att[k]) return false; S.att[k] = { tries: [{ t: Date.now(), ok: true }], hoc: 1 }; save(); return true; }
+function henNgayHoc() { clearTimeout(hocHen); const h = location.hash; if (!/^#(bai-|be-|vd-|de-|ck-|long-tieng)/.test(h)) return; hocHen = setTimeout(() => { if (location.hash === h && document.visibilityState === 'visible') ghiNgayHoc(); }, 60000); }
+addEventListener('hashchange', henNgayHoc); addEventListener('load', henNgayHoc);
 
 /* ---------- CHỌN NGƯỜI HỌC ---------- */
 function viewPicker() {
@@ -1021,6 +1038,7 @@ function memberStats(att) {
   for (const [id, r] of Object.entries(att || {})) {
     // Làm đề cũng tính là ngày học (17/12/2026): lấy thời điểm nộp đề cho “học lần cuối”, đếm số đề khác nhau đã làm
     if (id.startsWith('de|') && r && r.de) { deDaLam.add(r.de.id || id); st.last = Math.max(st.last, r.de.t || 0, lastT(r)); continue; }
+    if (id.startsWith('hoc|')) { st.last = Math.max(st.last, lastT(r)); continue; }
     const x = ALLQ[id]; if (!x || !r.tries || !r.tries.length) continue;
     st.lam++; if (x.tt) st.tt++;
     const tid = x.t.id, c = (st.chuDe[tid] ??= { lam: 0, dungDau: 0, daSua: 0, conSai: 0, tt: 0 });
@@ -2455,11 +2473,11 @@ setInterval(() => { const el = $('#deGio'), d = DE[V.de], L = d && S.deLam && S.
 window.__de = { DE_DS, deBoc, deMaHTML: a => deMaHTML(a), ALLQ, saoCua: (a, n) => saoCua(a, n), get S() { return S; }, get ten() { return ROOT.current; } }; // cho kiểm thử tự động
 function deMaHTML(att) {
   const ds = deKqCua(att).slice(0, 15); if (!ds.length) return '';
-  return `<h3>📝 Đề ôn con đã làm</h3><div class="scroll card"><table class="inv stack"><thead><tr><th>Thời gian</th><th>Đề</th><th class="n">Điểm</th><th class="n">Đúng</th><th class="n">Làm trong</th></tr></thead><tbody>${ds.map(x => `<tr><td data-l="Thời gian">${fmtTime(x.t)}</td><td data-l="Đề">${x.mon === 'trung' ? '' : 'Lớp ' + x.lop + ' · '}${esc(ckMonTen(x.mon))} · ${esc(x.ten)}${x.ve ? Object.entries(x.ve).map(([m, h]) => `<details><summary class="small">✏️ Xem hình con vẽ${x.veKq && x.veKq[m] ? ` (máy chấm: đạt ${x.veKq[m][0]}/${x.veKq[m][1]} tiêu chí)` : ''}</summary>${veXemSVG(h)}</details>`).join('') : ''}</td><td data-l="Điểm" class="n"><b style="color:var(${x.diem >= 8 ? '--ok' : x.diem < 5 ? '--bad' : '--ink'})">${x.ck ? ckDiem(x.diem) : diemVN(x.diem)}</b></td><td data-l="Đúng" class="n">${x.ck ? 'tự luận tự chấm' : x.dung + '/' + x.tong}</td><td data-l="Làm trong" class="n">${gioVN(x.giay)}</td></tr>`).join('')}</tbody></table></div>`;
+  return `<h3>📝 Đề ôn con đã làm</h3><div class="scroll card"><table class="inv stack"><thead><tr><th>Thời gian</th><th>Đề</th><th class="n">Điểm</th><th class="n">Đúng</th><th class="n">Làm trong</th></tr></thead><tbody>${ds.map(x => `<tr><td data-l="Thời gian">${fmtTime(x.t)}</td><td data-l="Đề">${x.mon === 'trung' ? '' : 'Lớp ' + x.lop + ' · '}${esc(ckMonTen(x.mon))} · ${esc(x.ten)}${x.ve ? Object.entries(x.ve).map(([m, h]) => `<details><summary class="small">✏️ Xem hình con vẽ${x.veKq && x.veKq[m] ? ` (máy chấm: đạt ${x.veKq[m][0]}/${x.veKq[m][1]} tiêu chí)` : ''}</summary>${veXemSVG(h)}</details>`).join('') : ''}</td><td data-l="Điểm" class="n"><b style="color:var(${x.diem >= 8 ? '--ok' : x.diem < 5 ? '--bad' : '--ink'})">${x.ck ? ckDiem(x.diem) : diemVN(x.diem)}</b>${x.tam ? '<br><span class="small muted">phần máy chấm — con chưa tự chấm tự luận</span>' : ''}</td><td data-l="Đúng" class="n">${x.ck ? 'tự luận tự chấm' : x.dung + '/' + x.tong}</td><td data-l="Làm trong" class="n">${gioVN(x.giay)}</td></tr>`).join('')}</tbody></table></div>`;
 }
 
 /* ---------- ĐỀ ÔN CUỐI KÌ I (10/12/2026) ----------
-   Đề cố định theo ma trận (dữ liệu: window.DE_CUOI_KI trong hoc-lieu.js). Làm cả đề trên một trang, có đồng hồ (không ép nộp).
+   Đề cố định theo ma trận (dữ liệu: window.DE_CUOI_KI trong de-on.js). Làm cả đề trên một trang, có đồng hồ (không ép nộp).
    Máy chấm: trắc nghiệm, Đúng/Sai, ý nhập số. Ý tự luận: nộp xong con đối chiếu lời giải mẫu và tự chọn điểm theo biểu điểm.
    Kết quả lưu "de|<mã đề>|<thời điểm>" (có ck: true) nên Góc Má thấy; lần đầu làm xong mỗi đề +30⭐ (làm lại không cộng thêm). */
 const CK = {}, CK_DS = window.DE_CUOI_KI || [];
@@ -2819,7 +2837,7 @@ function viewCk(d) {
   if (!L) { app.innerHTML = `<div class="wrap m-${d.mon}">${dau}
     <div class="card ruled" style="padding:18px 20px"><ul class="de-luat"><li>Đề gồm <b>${d.phan.map(p => esc(p.ten)).join('; ')}</b>.</li><li>Thời gian: <b>${d.phut} phút</b>. Đồng hồ để con tự canh giờ, quá giờ vẫn làm tiếp được.</li><li>${cu.length ? 'Con đã nhận <b>30⭐</b> cho đề này; làm lại để luyện thêm (không cộng sao nữa).' : 'Làm xong đề này lần đầu (nộp và chấm xong): <b>+30⭐</b>.'}</li><li>Các câu chọn đáp án và câu nhập số: máy tự chấm. Các ý <b>tự luận</b> (chứng minh, trình bày): con làm ra giấy; nộp bài xong con xem <b>lời giải mẫu</b>, đối chiếu biểu điểm và <b>tự chọn điểm</b> cho mình thật trung thực nhé.</li><li>Điểm được gửi cho Má. Đạt từ <b>8 điểm</b> được <b>+8⭐</b>, đạt <b>10 điểm</b> được <b>+15⭐</b> (mỗi đề, mỗi ngày tính một lần).</li></ul>
     <button class="btn pri" data-ck="batDau">▶ Bắt đầu làm đề</button></div>
-    ${cu.length ? `<h2 style="margin-top:22px">Các lần con đã làm</h2><div class="card" style="padding:6px 16px">${cu.slice(0, 8).map(x => `<div class="giao-li"><span>${fmtTime(x.t)} · làm trong ${gioVN(x.giay)}</span><b class="tay">${ckDiem(x.diem)} điểm</b></div>`).join('')}</div>` : ''}${nguon}</div>`; return; }
+    ${cu.length ? `<h2 style="margin-top:22px">Các lần con đã làm</h2><div class="card" style="padding:6px 16px">${cu.slice(0, 8).map(x => `<div class="giao-li"><span>${fmtTime(x.t)} · làm trong ${gioVN(x.giay)}</span><b class="tay">${ckDiem(x.diem)} điểm${x.tam ? ' (chưa tự chấm xong)' : ''}</b></div>`).join('')}</div>` : ''}${nguon}</div>`; return; }
   if (L.kq) return ckKetQua(d, L, dau, nguon);
   if (L.nop) return ckTuCham(d, L, dau);
   const daLam = cs.filter(c => c.k !== 'tl' && !ckTrong(c, L.ans[c.ma])).length, canLam = cs.filter(c => c.k !== 'tl').length;
@@ -2833,8 +2851,10 @@ function ckNop(d, chacChan) {
   const L = S.ckLam[d.id]; ckDocDapAn(d);
   const trong = ckCau(d).filter(c => c.k !== 'tl' && ckTrong(c, L.ans[c.ma])).length;
   if (trong && !chacChan) { const c = $('#ckCanh'); if (c) { c.innerHTML = `<div class="card ruled" style="padding:12px 16px;margin:8px 0;border-color:var(--bad)">Còn <b>${trong}</b> câu chưa trả lời. Con kéo lên làm tiếp, hoặc <button class="btn sm" data-ck="nopLuon">Vẫn nộp bài</button></div>`; c.scrollIntoView({ block: 'center' }); } return; }
-  L.nop = { t: Date.now(), giay: Math.round((Date.now() - L.t0) / 1000) }; L.tu ??= {}; save();
-  if (!ckCau(d).some(c => c.k === 'tl')) return ckXong(d);
+  L.nop = { t: Date.now(), giay: Math.round((Date.now() - L.t0) / 1000) }; L.tu ??= {};
+  if (!ckCau(d).some(c => c.k === 'tl')) { save(); return ckXong(d); }
+  const truoc = saoCua(S.att, ROOT.current); ckGhiTam(d, L); save();
+  const sau = saoCua(S.att, ROOT.current); if (sau.tong > truoc.tong) setTimeout(() => bayeSao(sau.tong - truoc.tong, '🎉 Nộp đề ôn cuối kì! Con tự chấm phần tự luận nhé.'), 300);
   viewCk(d); scrollTo(0, 0);
 }
 function ckTuCham(d, L, dau) {
@@ -2847,6 +2867,17 @@ function ckTuCham(d, L, dau) {
     <details open><summary>📖 Lời giải mẫu</summary><div class="box">${c.giai}</div></details>${c.bd ? `<p class="small"><b>Biểu điểm:</b> ${esc(c.bd)}</p>` : ''}
     <div class="ck-tu" role="group" aria-label="Con tự chấm ${esc(c.nhan)}"><span class="small">Con tự chấm:</span>${ds.map(x => `<button class="btn sm${L.tu[c.ma] === x ? ' pri' : ''}" data-ck-tu="${esc(c.ma)}|${x}" aria-pressed="${L.tu[c.ma] === x}">${ckDiem(x)}</button>`).join('')}</div></article>`; }).join('')}
   <div class="qnav"><button class="btn pri" data-ck="xong" ${thieu ? 'disabled' : ''}>✅ Hoàn tất chấm${thieu ? ` (còn ${thieu} ý chưa chấm)` : ''}</button></div></div>`;
+}
+// 24/12/2026: nộp đề có tự luận → ghi ngay một kết quả tạm (phần máy chấm; tự luận chưa chấm) để được +30⭐ và tính ngày học,
+// Má cũng thấy đề đã nộp. Khi con tự chấm xong, kết quả tạm được thay bằng kết quả đầy đủ (cùng khoá).
+function ckGhiTam(d, L, SS = S) {
+  const cs = ckCau(d), t = L.nop.t, k = 'de|' + d.id + '|' + t; SS.att ??= {}; if (SS.att[k] && SS.att[k].de && !SS.att[k].de.tam) return;
+  const diem = Math.round(cs.filter(c => c.k !== 'tl').reduce((s2, c) => s2 + ckCham(c, L.ans[c.ma]).diem, 0) * 100) / 100;
+  SS.att[k] = { de: { id: d.id, ten: 'Đề ôn cuối kì I · Đề ' + d.so, lop: d.lop, mon: d.mon, diem, dung: 0, tong: cs.length, giay: L.nop.giay, t, sai: [], ck: true, tam: true }, tries: [{ t, ok: false }] };
+}
+function ckGhiTamCu() { // đề đã nộp từ trước (chưa tự chấm xong) trên máy này: ghi bù cho từng con
+  let co = 0; MEMBERS.forEach(n => { const SS = ROOT.members[n]; if (!SS) return; Object.entries(SS.ckLam || {}).forEach(([id, L]) => { const d = CK[id]; if (d && L && L.nop && !L.kq && !(SS.att && SS.att['de|' + id + '|' + L.nop.t])) { ckGhiTam(d, L, SS); co++; } }); });
+  if (co) { if (ROOT.current && ROOT.members[ROOT.current] && !CLOUD.maXem) S = ROOT.members[ROOT.current]; saveLocal(); } return co;
 }
 function ckXong(d) {
   const L = S.ckLam[d.id], cs = ckCau(d), truoc = saoCua(S.att, ROOT.current);
@@ -2887,6 +2918,7 @@ app.addEventListener('click', e => {
 const ckCapNhat = e => { if (!e.target.closest('.ck-form')) return; const d = CK[V.ck]; if (!d) return; ckDocDapAn(d); const L = S.ckLam[d.id], el = $('#ckDaLam'); if (el && L) { const cs = ckCau(d).filter(c => c.k !== 'tl'); el.textContent = cs.filter(c => !ckTrong(c, L.ans[c.ma])).length + '/' + cs.length; } };
 app.addEventListener('input', ckCapNhat); app.addEventListener('change', ckCapNhat);
 setInterval(() => { const el = $('#ckGio'), d = CK[V.ck], L = d && S.ckLam && S.ckLam[d.id]; if (!el || !L || L.nop) return; const s = (Date.now() - L.t0) / 1000; el.textContent = gioVN(s); el.style.color = s > d.phut * 60 ? 'var(--bad)' : ''; }, 1000);
+window.__sao = { saoCua: (a, n) => saoCua(a, n), gopAtt: (a, b) => gopAtt(a, b), memberAtt: n => memberAtt(n), memberStats: a => memberStats(a), ghiNgayHoc: () => ghiNgayHoc(), dauNgay: t => dauNgay(t), get S() { return S; }, get ROOT() { return ROOT; } }; // cho kiểm thử tự động
 window.__ck = { CK, CK_DS, ckCham, ckCau, ckXong: d => ckXong(d), viewCk: d => viewCk(d), get S() { return S; } }; // cho kiểm thử tự động
 
 /* ---------- GIÁO VIÊN ---------- */
@@ -3080,7 +3112,7 @@ async function luuAnh(n, dataUrl) {
 /* ---------- THƯỞNG SAO, HUY HIỆU, QUÀ ĐỔI SAO ----------
    Sao được TÍNH LẠI từ kết quả làm bài (không lưu riêng), nên con không tự cộng được; mỗi câu chỉ tính một lần.
    Quà (qua) do Má đặt; con xin đổi (doiQua, trạng thái "cho"); Má đồng ý/từ chối. */
-const SAO_LUAT = [['+5⭐', 'Đề ôn chương đạt từ 8 điểm (10 điểm: +10⭐; mỗi đề, mỗi ngày tính 1 lần)'], ['+30⭐', 'Làm xong (nộp và chấm xong) một đề ôn cuối kì — mỗi đề chỉ tính lần đầu'], ['⭐⭐⭐', 'Đúng ngay lần đầu'], ['⭐', 'Sai rồi tự sửa đúng'], ['+⭐⭐', 'Câu nâng cao làm đúng'], ['+10⭐', 'Làm đúng hết một chủ đề'], ['⭐⭐', 'Mỗi lần ôn đúng câu đến hạn'], ['+5⭐', 'Ôn xong một lượt Má nhắc'], ['+2⭐', 'Mỗi ngày giữ chuỗi học liên tiếp 🔥']];
+const SAO_LUAT = [['+5⭐', 'Đề ôn chương đạt từ 8 điểm (10 điểm: +10⭐; mỗi đề, mỗi ngày tính 1 lần)'], ['+30⭐', 'Nộp một đề ôn cuối kì — mỗi đề chỉ tính lần đầu'], ['+1⭐', 'Mỗi câu đúng trong đề ôn chương (mỗi đề, mỗi ngày tính lần đúng nhiều nhất)'], ['📅', 'Đọc bài học, xem video, làm bài của bé từ 1 phút trở lên cũng tính là một ngày học'], ['⭐⭐⭐', 'Đúng ngay lần đầu'], ['⭐', 'Sai rồi tự sửa đúng'], ['+⭐⭐', 'Câu nâng cao làm đúng'], ['+10⭐', 'Làm đúng hết một chủ đề'], ['⭐⭐', 'Mỗi lần ôn đúng câu đến hạn'], ['+5⭐', 'Ôn xong một lượt Má nhắc'], ['+2⭐', 'Mỗi ngày giữ chuỗi học liên tiếp 🔥']];
 function saoCua(att, n) {
   const ds = [], ngay = new Set(), st = { dungDau: 0, tuSua: 0, nc: 0, thuoc: 0, chuDe: 0, giaoXong: 0, thucTe: 0, tuLuan: 0, thuThach: 0, thang: 0, dung: 0, xongMon: 0 };
   const okT = r => { const k = (r.tries || []).find(x => x.ok); return k ? k.t || 0 : 0; };
@@ -3114,11 +3146,14 @@ function saoCua(att, n) {
     const ckDau = {}; Object.entries(att || {}).forEach(([k, r]) => { if (!k.startsWith('de|') || !r.de || !r.de.ck) return; const o = ckDau[r.de.id]; if (!o || (r.de.t || 0) < (o.t || 0)) ckDau[r.de.id] = r.de; });
     st.ckXong = 0; Object.values(ckDau).forEach(x => { ds.push({ s: 30, t: x.t }); st.ckXong++; });
     const tot = {}; Object.entries(att || {}).forEach(([k, r]) => { if (!k.startsWith('de|') || !r.de || r.de.ck || !(r.de.diem >= 8)) return; const kk = r.de.id + '|' + dauNgay(r.de.t); if (!tot[kk] || r.de.diem > tot[kk].diem) tot[kk] = r.de; });
-    st.deGioi = 0; Object.values(tot).forEach(x => { ds.push({ s: x.diem >= 10 ? 10 : 5, t: x.t }); st.deGioi++; }); }
+    st.deGioi = 0; Object.values(tot).forEach(x => { ds.push({ s: x.diem >= 10 ? 10 : 5, t: x.t }); st.deGioi++; });
+    // 24/12/2026: đề ôn chương — mỗi câu đúng +1⭐ (mỗi đề, mỗi ngày tính lần đúng nhiều nhất), để làm đề nào cũng có sao
+    const cauDe = {}; Object.entries(att || {}).forEach(([k, r]) => { if (!k.startsWith('de|') || !r.de || r.de.ck) return; const kk = r.de.id + '|' + dauNgay(r.de.t); if (!cauDe[kk] || (r.de.dung || 0) > (cauDe[kk].dung || 0)) cauDe[kk] = r.de; });
+    st.cauDe = 0; Object.values(cauDe).forEach(x => { if (x.dung > 0) { ds.push({ s: x.dung, t: x.t }); st.cauDe += x.dung; } }); }
   // Lồng tiếng: gửi bài +1 ⭐, Má thưởng thêm 1–5 ⭐
   st.longTieng = 0; (CLOUD.longTieng || []).filter(x => x.con === idCon(n)).forEach(x => { st.longTieng++; ds.push({ s: 1, t: x.tao || x.luc || 0 }); if (+x.saoMa > 0) ds.push({ s: Math.min(5, +x.saoMa), t: x.chamLuc || x.luc || 0 }); });
   // 17/12/2026: làm đề (đề ôn chương, đề ôn cuối kì) và gửi bài lồng tiếng cũng tính là một ngày học cho chuỗi 🔥
-  Object.entries(att || {}).forEach(([k, r]) => { if (k.startsWith('de|') && r && r.de) { const t = r.de.t || lastT(r); if (t) ngay.add(dauNgay(t)); } });
+  Object.entries(att || {}).forEach(([k, r]) => { if ((k.startsWith('de|') && r && r.de) || k.startsWith('hoc|')) { const t = (r.de && r.de.t) || lastT(r); if (t) ngay.add(dauNgay(t)); } });
   (CLOUD.longTieng || []).filter(x => x.con === idCon(n)).forEach(x => { const t = x.tao || x.luc; if (t) ngay.add(dauNgay(t)); });
   const days = [...ngay].sort((a, b) => a - b); let maxChuoi = 0, run = 0, prev = null;
   days.forEach(d => { if (prev !== null && Math.round((d - prev) / NGAY) === 1) { run++; ds.push({ s: 2, t: d }); } else run = 1; maxChuoi = Math.max(maxChuoi, run); prev = d; });
@@ -3335,6 +3370,7 @@ function nhanMa(raw) {
 
 window.__lophoc = { grade, parseNum, checkOpen, strip, biKhoa, anDapSo, validate, inventory, ALLQ, state: () => S, root: () => ROOT, memberStats, memberAtt, gopAtt, gopSo, cloud: () => CLOUD, sao: () => saoCua(S.att, ROOT.current), statsHTML };
 route();
+try { ckGhiTamCu(); } catch (e) {}
 cloudInit();
 // Lúc mở web mà mất mạng thì phần đăng nhập chưa tải được: có mạng lại sẽ tự thử lại, để kết quả của con được gửi bù cho Má.
 function thuKetNoiLai() { if (CLOUD.fb || CLOUD.tt !== 'khong-ket-noi' || !navigator.onLine || CLOUD.dangThu) return; CLOUD.dangThu = true; CLOUD.thuLai = (CLOUD.thuLai || 0) + 1; CLOUD.tt = 'dang-tai'; updateSync(); cloudInit().finally(() => { CLOUD.dangThu = false; }); }
